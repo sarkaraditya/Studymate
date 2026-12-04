@@ -78,7 +78,7 @@ function ChatsModal({ onClose }) {
         <div className="empty">No chats yet. Ask the AI Tutor anything!</div>
       )}
       {items?.map(item => (
-        <div key={item.id} className="hrow" style={{ gap: 12 }}>
+        <div key={item.id} className="hrow dash-row" style={{ gap: 12 }}>
           <span className="av" style={{ background: 'var(--tint)', color: 'var(--brand)', flexShrink: 0 }}>
             <Icon n="chat" />
           </span>
@@ -121,7 +121,7 @@ function QuestionsModal({ onClose }) {
         <div className="empty">No questions yet. Start chatting with the AI Tutor!</div>
       )}
       {items?.map(item => (
-        <div key={item.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
+        <div key={item.id} className="dash-row" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <span className="av" style={{ background: 'var(--tint2)', color: 'var(--brand)', flexShrink: 0, marginTop: 2 }}>
             <Icon n="spark" />
           </span>
@@ -293,7 +293,7 @@ export default function Dashboard() {
               key={label}
               className="card stat"
               onClick={() => m && setModal(m)}
-              style={{ cursor: isClickable ? 'pointer' : 'default', background: 'none', border: '1px solid var(--line)', textAlign: 'left', width: '100%', display: 'block', borderRadius: 14 }}
+              style={{ cursor: isClickable ? 'pointer' : 'default', textAlign: 'left', width: '100%', display: 'block' }}
               aria-label={`View ${label}`}
             >
               {inner}

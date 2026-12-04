@@ -13,7 +13,7 @@ function AuthForm() {
 
   const [tab, setTab]           = useState('signin');
   const [name, setName]         = useState('');
-  const [email, setEmail]       = useState('');
+  const [email, setEmail]       = useState(searchParams.get('email') || '');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm]   = useState('');
   const [error, setError]       = useState('');

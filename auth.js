@@ -55,10 +55,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   pages: { signIn: '/login' },
   callbacks: {
-    jwt({ token, user }) {
+    jwt({ token, user, trigger, session }) {
       // Persist the user id in the JWT so we can retrieve it in session()
       if (user) {
         token.id = user.id;
+      }
+      if (trigger === 'update' && typeof session?.name === 'string' && session.name.trim()) {
+        token.name = session.name.trim();
       }
       return token;
     },

@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { auth } from '@/auth';
 import Icon from '@/components/Icon';
 import Logo from '@/components/Logo';
+import AccountMenu from '@/components/AccountMenu';
 
 const QUICK_LINKS = [
   ['chat', 'Ask Questions', '/tutor'],
@@ -73,7 +75,10 @@ const HOW_IT_WORKS = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const session = await auth();
+  const user = session?.user;
+
   return (
     <>
       <header className="top">
@@ -85,8 +90,16 @@ export default function Home() {
           <a href="#about">About</a>
         </nav>
         <span className="sp" />
-        <Link className="btn" href="/login">Log in</Link>
-        <Link className="btn pri" href="/login">Get Started</Link>
+        {user ? (
+          <div className="top-actions">
+            <AccountMenu user={user} />
+          </div>
+        ) : (
+          <div className="top-actions">
+            <Link className="btn" href="/login">Log in</Link>
+            <Link className="btn pri" href="/login">Get Started</Link>
+          </div>
+        )}
       </header>
 
       {/* Hero Section */}
@@ -97,8 +110,8 @@ export default function Home() {
             Study smarter with AI. Ask questions, chat with your lecture notes, generate summaries, and keep your entire study history synced in the database.
           </p>
           <div className="row">
-            <Link className="btn pri" href="/login">
-              Get Started Free <Icon n="arrow" size={16} />
+            <Link className="btn pri" href={user ? '/dashboard' : '/login'}>
+              {user ? 'Go to Dashboard' : 'Get Started Free'} <Icon n="arrow" size={16} />
             </Link>
             <a className="btn" href="#features">
               Explore Features
@@ -215,12 +228,14 @@ export default function Home() {
 
       {/* Call To Action Box */}
       <section className="cta-box">
-        <h2>Ready to Master Your Coursework?</h2>
+        <h2>{user ? 'Continue Your Study Session' : 'Ready to Master Your Coursework?'}</h2>
         <p>
-          Join students using StudyMate AI to study faster, understand deeper, and stay organized throughout the semester.
+          {user
+            ? 'Jump back into your dashboard to review notes, chat with the AI tutor, and track your study planner.'
+            : 'Join students using StudyMate AI to study faster, understand deeper, and stay organized throughout the semester.'}
         </p>
-        <Link className="btn pri" href="/login" style={{ padding: '12px 24px', fontSize: 16 }}>
-          Start Studying for Free <Icon n="arrow" size={16} />
+        <Link className="btn pri" href={user ? '/dashboard' : '/login'} style={{ padding: '12px 24px', fontSize: 16 }}>
+          {user ? 'Go to Dashboard' : 'Start Studying for Free'} <Icon n="arrow" size={16} />
         </Link>
       </section>
 
@@ -234,7 +249,7 @@ export default function Home() {
             <a href="#about">About</a>
             <Link href="/tutor">AI Tutor</Link>
             <Link href="/documents">Documents</Link>
-            <Link href="/login">Sign In</Link>
+            <Link href={user ? '/dashboard' : '/login'}>{user ? 'Dashboard' : 'Sign In'}</Link>
           </div>
           <span className="footer-copy" suppressHydrationWarning>© {new Date().getFullYear()} StudyMate AI. Built for students.</span>
         </div>

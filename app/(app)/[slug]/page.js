@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation';
 
 const PAGES = {
   planner: ['Study Planner', 'Plan what to study and when.'],
-  settings: ['Settings', 'Manage your account and preferences.'],
 };
 
 export const dynamicParams = false;
