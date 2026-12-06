@@ -200,6 +200,10 @@ export default function AccountMenu({ user }) {
               <span className="acct-pill-ic"><Icon n="spark" size={18} /></span>
               <span>Go to Dashboard</span>
             </Link>
+            <Link href="/settings" className="acct-pill" onClick={() => setOpen(false)}>
+              <span className="acct-pill-ic"><Icon n="gear" size={18} /></span>
+              <span>Settings</span>
+            </Link>
           </div>
 
           <div className="acct-foot">
