@@ -1,9 +1,27 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { currentUserId, unauthorized, bad } from '@/lib/api';
-import { extractDocumentText } from '@/lib/documents';
+import { extractDocumentText, sanitizeText } from '@/lib/documents';
 
 export const dynamic = 'force-dynamic';
+
+const VALID_TYPES = new Set(['Notes', 'Books', 'Slides']);
+
+function resolveDocType(requestedType, filename) {
+  if (requestedType && VALID_TYPES.has(requestedType)) return requestedType;
+  const ext = (filename || '').split('.').pop().toLowerCase();
+  return /ppt|pptx/.test(ext) ? 'Slides' : ext === 'pdf' ? 'Books' : 'Notes';
+}
+
+const DOC_SELECT = {
+  id: true,
+  name: true,
+  type: true,
+  pages: true,
+  fileSize: true,
+  createdAt: true,
+  updatedAt: true,
+};
 
 // GET /api/documents?q=search&type=All|Notes|Books|Slides
 export async function GET(req) {
@@ -23,21 +41,13 @@ export async function GET(req) {
   const documents = await prisma.document.findMany({
     where,
     orderBy: { updatedAt: 'desc' },
-    select: {
-      id: true,
-      name: true,
-      type: true,
-      pages: true,
-      fileSize: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+    select: DOC_SELECT,
   });
 
   return NextResponse.json({ documents });
 }
 
-// POST /api/documents (FormData with 'file' and optional 'type')
+// POST /api/documents (JSON { name, content, pages, type, fileSize } or FormData with 'file' and optional 'type')
 export async function POST(req) {
   try {
     const userId = await currentUserId();
@@ -46,27 +56,51 @@ export async function POST(req) {
       return unauthorized();
     }
 
-    const formData = await req.formData();
-    const file = formData.get('file');
+    const contentType = req.headers.get('content-type') || '';
+    let filename = 'document.pdf';
+    let docType;
+    let pages = '1 page';
+    let text = '';
+    let fileSize = null;
 
-    if (!file || typeof file === 'string') {
-      return bad('No file was received. Please select a valid document.');
-    }
+    if (contentType.includes('application/json')) {
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') {
+        return bad('Invalid document payload.');
+      }
 
-    const filename = file.name || 'document.pdf';
-    const ext = filename.split('.').pop().toLowerCase();
-    const arrayBuf = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
+      filename = sanitizeText(body.name || 'document.pdf', 255) || 'document.pdf';
+      text = sanitizeText(body.content || '');
+      pages = sanitizeText(body.pages || '1 page', 64) || '1 page';
+      docType = resolveDocType(body.type, filename);
+      fileSize = Number.isFinite(Number(body.fileSize)) && Number(body.fileSize) >= 0
+        ? Math.round(Number(body.fileSize))
+        : null;
 
-    if (buffer.length === 0) {
-      return bad('The uploaded file is empty.');
-    }
+      if (!text) {
+        text = `Document: ${filename}`;
+      }
+    } else {
+      const formData = await req.formData();
+      const file = formData.get('file');
 
-    const { text, pages } = await extractDocumentText(buffer, filename);
+      if (!file || typeof file === 'string') {
+        return bad('No file was received. Please select a valid document.');
+      }
 
-    let docType = formData.get('type');
-    if (!docType || docType === 'All') {
-      docType = /ppt|pptx/.test(ext) ? 'Slides' : ext === 'pdf' ? 'Books' : 'Notes';
+      filename = sanitizeText(file.name || 'document.pdf', 255) || 'document.pdf';
+      const arrayBuf = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+
+      if (buffer.length === 0) {
+        return bad('The uploaded file is empty.');
+      }
+
+      const extracted = await extractDocumentText(buffer, filename);
+      text = sanitizeText(extracted.text || '');
+      pages = sanitizeText(extracted.pages || '1 page', 64) || '1 page';
+      docType = resolveDocType(formData.get('type'), filename);
+      fileSize = buffer.length;
     }
 
     const document = await prisma.document.create({
@@ -74,15 +108,22 @@ export async function POST(req) {
         userId,
         name: filename,
         type: docType,
-        pages: pages || '1 page',
-        content: text || '',
-        fileSize: buffer.length,
+        pages,
+        content: text,
+        fileSize,
       },
+      select: DOC_SELECT,
     });
 
     return NextResponse.json({ document }, { status: 201 });
   } catch (err) {
+    if (err?.code === 'P2003') {
+      return NextResponse.json(
+        { error: 'Your session is no longer valid. Please sign in again.' },
+        { status: 401 }
+      );
+    }
     console.error('[documents] Upload error:', err);
-    return NextResponse.json({ error: `Upload error: ${err.message}` }, { status: 500 });
+    return NextResponse.json({ error: err.message || 'Upload failed.' }, { status: 500 });
   }
 }

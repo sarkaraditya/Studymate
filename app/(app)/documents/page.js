@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 import { api } from '@/lib/ask';
+import { uploadDocumentFile } from '@/lib/client-extract';
 
 const TYPES = ['All', 'Notes', 'Books', 'Slides'];
 
@@ -11,8 +12,10 @@ export default function Documents() {
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [menuOpen, setMenuOpen] = useState(null);
   const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
 
   // Fetch documents from the backend database
   function loadDocs() {
@@ -42,10 +45,17 @@ export default function Documents() {
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
 
-  const flash = (msg) => {
+  const flash = (msg, duration = 3500) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), duration);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   const count = (t) => (t === 'All' ? docs?.length ?? 0 : docs?.filter((d) => d.type === t).length ?? 0);
   const rows = docs || [];
@@ -54,37 +64,19 @@ export default function Documents() {
     const f = e.target.files?.[0];
     if (!f) return;
 
-    const formData = new FormData();
-    formData.append('file', f);
-    formData.append('type', filter !== 'All' ? filter : '');
-
     setUploading(true);
-    flash(`Uploading & parsing "${f.name}"…`);
+    setUploadError('');
+    flash(`Uploading & parsing "${f.name}"…`, 15000);
 
     try {
-      const res = await fetch('/api/documents', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!res.ok) {
-        let errMessage = `Upload failed (${res.status})`;
-        try {
-          const data = await res.json();
-          if (data?.error) errMessage = data.error;
-        } catch {
-          const text = await res.text().catch(() => '');
-          if (text) errMessage = text.slice(0, 120);
-        }
-        throw new Error(errMessage);
-      }
-
-      const { document } = await res.json();
+      const document = await uploadDocumentFile(f, filter !== 'All' ? filter : '');
       setDocs((prev) => [document, ...(prev || []).filter((x) => x.id !== document.id)]);
       flash(`"${f.name}" ready to chat!`);
     } catch (err) {
       console.error('[Upload error]', err);
-      flash(`Error: ${err.message}`);
+      const message = err?.message || 'Failed to upload document.';
+      setUploadError(message);
+      flash(`Error: ${message}`, 6000);
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -123,6 +115,35 @@ export default function Documents() {
           />
         </label>
       </div>
+
+      {uploadError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '12px 16px',
+            marginBottom: 14,
+            borderRadius: 12,
+            background: 'var(--pdf)',
+            color: 'var(--pdfc)',
+            border: '1px solid var(--pdfc)',
+            fontSize: 14,
+          }}
+        >
+          <span>{uploadError}</span>
+          <button
+            type="button"
+            onClick={() => setUploadError('')}
+            style={{ background: 'none', border: 0, color: 'inherit', fontWeight: 700 }}
+            aria-label="Dismiss error"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <div className="card" style={{ padding: '18px 22px' }}>
         <div className="tools">

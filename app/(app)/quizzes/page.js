@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
 import { api } from '@/lib/ask';
+import { uploadDocumentFile } from '@/lib/client-extract';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -64,20 +65,16 @@ export default function QuizzesPage() {
       let res;
       if (sourceType === 'upload') {
         if (!uploadFile) throw new Error('Please select a PDF or notes file to upload.');
-        const formData = new FormData();
-        formData.append('file', uploadFile);
-        formData.append('numQuestions', String(numQuestions));
-        formData.append('difficulty', difficulty);
-
-        const r = await fetch('/api/quizzes/generate', {
+        const uploadedDoc = await uploadDocumentFile(uploadFile, 'Notes');
+        setDocs((prev) => [uploadedDoc, ...(prev || []).filter((d) => d.id !== uploadedDoc.id)]);
+        res = await api('/api/quizzes/generate', {
           method: 'POST',
-          body: formData,
+          body: {
+            documentId: uploadedDoc.id,
+            numQuestions,
+            difficulty,
+          },
         });
-        if (!r.ok) {
-          const d = await r.json().catch(() => ({}));
-          throw new Error(d.error || 'Failed to generate quiz');
-        }
-        res = await r.json();
       } else {
         const payload = {
           numQuestions,

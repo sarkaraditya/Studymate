@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { currentUserId, unauthorized, bad } from '@/lib/api';
 import { generateReply } from '@/lib/llm';
-import { extractDocumentText } from '@/lib/documents';
+import { extractDocumentText, sanitizeText } from '@/lib/documents';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,9 +48,9 @@ export async function POST(req) {
 
       if (file && typeof file !== 'string') {
         const buffer = Buffer.from(await file.arrayBuffer());
-        const filename = file.name || 'uploaded_notes.pdf';
+        const filename = sanitizeText(file.name || 'uploaded_notes.pdf', 255) || 'uploaded_notes.pdf';
         const extracted = await extractDocumentText(buffer, filename);
-        notesContent = extracted.text;
+        notesContent = sanitizeText(extracted.text);
         title = `Quiz: ${filename}`;
 
         // Also save as a document for future reference
@@ -60,8 +60,8 @@ export async function POST(req) {
               userId,
               name: filename,
               type: 'Notes',
-              pages: extracted.pages,
-              content: extracted.text,
+              pages: sanitizeText(extracted.pages, 64) || '1 page',
+              content: notesContent,
               fileSize: buffer.length,
             },
           });

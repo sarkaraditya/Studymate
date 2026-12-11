@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Icon from '@/components/Icon';
 import { api, askTutor } from '@/lib/ask';
+import { uploadDocumentFile } from '@/lib/client-extract';
 
 const GREETING = {
   local: true,
@@ -102,31 +103,11 @@ function TutorInner() {
     const f = e.target.files?.[0];
     if (!f) return;
 
-    const formData = new FormData();
-    formData.append('file', f);
-
     setUploading(true);
     flash(`Uploading & reading "${f.name}"…`);
 
     try {
-      const res = await fetch('/api/documents', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!res.ok) {
-        let errMessage = `Upload failed (${res.status})`;
-        try {
-          const data = await res.json();
-          if (data?.error) errMessage = data.error;
-        } catch {
-          const text = await res.text().catch(() => '');
-          if (text) errMessage = text.slice(0, 120);
-        }
-        throw new Error(errMessage);
-      }
-
-      const { document } = await res.json();
+      const document = await uploadDocumentFile(f);
       setActiveDoc(document);
       flash(`"${document.name}" attached!`);
       setMsgs((m) => [
